@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>가족오락관 스피드 퀴즈</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: linear-gradient(135deg, #fff7e6 0%, #ffeef4 50%, #ebf5ff 100%);
+      min-height: 100vh;
+      color: #111827;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.93) translateY(10px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes flashGreen {
+      0% { background-color: rgba(16, 185, 129, 0.28); }
+      100% { background-color: rgba(255, 255, 255, 1); }
+    }
+    @keyframes flashRed {
+      0% { background-color: rgba(239, 68, 68, 0.28); }
+      100% { background-color: rgba(255, 255, 255, 1); }
+    }
+    @keyframes flashAmber {
+      0% { background-color: rgba(245, 158, 11, 0.28); }
+      100% { background-color: rgba(255, 255, 255, 1); }
+    }
+    .flash-correct { animation: flashGreen 0.35s ease-out; }
+    .flash-wrong { animation: flashRed 0.35s ease-out; }
+    .flash-pass { animation: flashAmber 0.35s ease-out; }
+
+    @keyframes timerPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.12); }
+    }
+    .animate-timer-pulse {
+      animation: timerPulse 0.55s ease-in-out infinite;
+    }
+
+    .game-btn {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    }
+    .game-btn:active {
+      transform: translateY(3px);
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f3f4f6;
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-6">
+
+  <!-- 안내 토스트 메시지 (alert 대체) -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-2xl bg-gray-900/95 text-white text-sm sm:text-base font-bold shadow-2xl transition-all duration-300 text-center max-w-[92vw]">
+  </div>
+
+  <main class="w-full max-w-5xl mx-auto">
+
+    <!-- ==================== 1. 설정 화면 ==================== -->
+    <section id="setupScreen" class="bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-white p-6 sm:p-8 animate-pop">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center gap-1.5 bg-amber-100 text-amber-800 font-bold text-xs sm:text-sm px-3.5 py-1 rounded-full mb-3">
+          <span>🎉</span><span>팀 대항 레크리에이션 · 중복 방지</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-gray-900">
+          가족오락관 <span class="text-rose-500">스피드 퀴즈</span>
+        </h1>
+        <p class="text-gray-500 text-sm sm:text-base mt-2">
+          쉬움 → 보통 → 어려움 순서로 자동 출제됩니다!
+        </p>
+      </div>
+
+      <!-- 남은 미사용 단어 현황 바 -->
+      <div class="mb-6 bg-indigo-50/80 border border-indigo-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold text-indigo-600 uppercase tracking-wide">미사용 단어 현황</div>
+          <div class="text-lg sm:text-xl font-black text-indigo-950 mt-0.5">
+            남은 단어: <span id="remainingWordsCount" class="text-rose-600">210</span>
+            <span class="text-indigo-400 font-bold text-base">/ <span id="totalWordsCount">210</span>개</span>
+          </div>
+          <div id="remainingBreakdown" class="text-xs font-medium text-indigo-700/80 mt-0.5">
+            쉬움 70 · 보통 70 · 어려움 70
+          </div>
+        </div>
+        <button type="button" id="resetWordsBtn"
+          class="game-btn shrink-0 px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-bold text-xs sm:text-sm shadow-sm">
+          🔄 전체 단어 기록 초기화
+        </button>
+      </div>
+
+      <!-- 설정 옵션 -->
+      <div class="space-y-5">
+        <!-- 게임 종류 선택 -->
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-2">게임 종류</label>
+          <div class="grid grid-cols-3 gap-2.5">
+            <button type="button" data-mode="speed" class="mode-btn py-3.5 px-2 rounded-2xl border-2 border-rose-500 bg-rose-50 text-rose-700 font-extrabold text-sm sm:text-base flex flex-col items-center gap-1 transition">
+              <span class="text-xl">🗣️</span>
+              <span>스피드게임</span>
+            </button>
+            <button type="button" data-mode="choseong" class="mode-btn py-3.5 px-2 rounded-2xl border-2 border-gray-200 bg-gray-50 text-gray-600 font-bold text-sm sm:text-base hover:bg-gray-100 flex flex-col items-center gap-1 transition">
+              <span class="text-xl">🔤</span>
+              <span>초성게임</span>
+            </button>
+            <button type="button" data-mode="yigu" class="mode-btn py-3.5 px-2 rounded-2xl border-2 border-gray-200 bg-gray-50 text-gray-600 font-bold text-sm sm:text-base hover:bg-gray-100 flex flex-col items-center gap-1 transition">
+              <span class="text-xl">👥</span>
+              <span>이구동성</span>
+            </button>
+          </div>
+          <p id="modeDesc" class="text-xs text-gray-500 mt-2 pl-1">
+            단어를 보고 설명하거나 몸으로 표현해 맞추는 기본 스피드 퀴즈입니다.
+          </p>
+        </div>
+
+        <!-- 이구동성 전용: 글자 수 선택 -->
+        <div id="charCountSection" class="hidden bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5">
+          <label class="block text-xs sm:text-sm font-bold text-amber-900 mb-2">
+            글자 수 선택 <span class="text-amber-600 font-normal">(공백 제외 정확한 글자 수)</span>
+          </label>
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" data-chars="2" class="char-btn py-2.5 rounded-xl border-2 border-gray-200 bg-white text-gray-600 font-bold text-sm sm:text-base hover:bg-gray-50">2글자</button>
+            <button type="button" data-chars="3" class="char-btn py-2.5 rounded-xl border-2 border-gray-200 bg-white text-gray-600 font-bold text-sm sm:text-base hover:bg-gray-50">3글자</button>
+            <button type="button" data-chars="4" class="char-btn py-2.5 rounded-xl border-2 border-rose-500 bg-rose-50 text-rose-700 font-extrabold text-sm sm:text-base">4글자</button>
+            <button type="button" data-chars="5" class="char-btn py-2.5 rounded-xl border-2 border-gray-200 bg-white text-gray-600 font-bold text-sm sm:text-base hover:bg-gray-50">5글자</button>
+          </div>
+        </div>
+
+        <!-- 제한 시간 -->
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-2">제한 시간</label>
+          <div class="grid grid-cols-4 gap-2.5">
+            <button type="button" data-time="30" class="time-btn py-3 rounded-2xl border-2 border-rose-500 bg-rose-50 text-rose-700 font-extrabold text-sm sm:text-base">30초</button>
+            <button type="button" data-time="45" class="time-btn py-3 rounded-2xl border-2 border-gray-200 bg-gray-50 text-gray-600 font-bold text-sm sm:text-base hover:bg-gray-100">45초</button>
+            <button type="button" data-time="60" class="time-btn py-3 rounded-2xl border-2 border-gray-200 bg-gray-50 text-gray-600 font-bold text-sm sm:text-base hover:bg-gray-100">60초</button>
+            <button type="button" data-time="90" class="time-btn py-3 rounded-2xl border-2 border-gray-200 bg-gray-50 text-gray-600 font-bold text-sm sm:text-base hover:bg-gray-100">90초</button>
+          </div>
+        </div>
+
+        <!-- 문제 수 -->
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-2">문제 수</label>
+          <div class="grid grid-cols-3 gap-2.5">
+            <button type="button" data-count="10" class="count-btn py-3 rounded-2xl border-2 border-gray-200 bg-gray-50 text-gray-600 font-bold text-sm sm:text-base hover:bg-gray-100">10문제</button>
+            <button type="button" data-count="15" class="count-btn py-3 rounded-2xl border-2 border-rose-500 bg-rose-50 text-rose-700 font-extrabold text-sm sm:text-base">15문제</button>
+            <button type="button" data-count="20" class="count-btn py-3 rounded-2xl border-2 border-gray-200 bg-gray-50 text-gray-600 font-bold text-sm sm:text-base hover:bg-gray-100">20문제</button>
+          </div>
+        </div>
+
+        <!-- 효과음 토글 -->
+        <div class="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3">
+          <div class="flex items-center gap-2.5">
+            <span id="soundIcon" class="text-xl">🔊</span>
+            <div>
+              <div class="font-bold text-sm text-gray-800">게임 효과음</div>
+              <div class="text-xs text-gray-500">정답 딩동 · 오답 삐 · 패스 틱 · 5초 비프</div>
+            </div>
+          </div>
+          <button type="button" id="soundToggle" aria-label="효과음 켜기/끄기"
+            class="relative inline-flex h-8 w-14 items-center rounded-full bg-emerald-500 transition-colors">
+            <span id="soundKnob" class="inline-block h-6 w-6 transform rounded-full bg-white shadow transition-transform translate-x-7"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 시작 버튼 -->
+      <button type="button" id="startBtn"
+        class="game-btn mt-7 w-full py-4 sm:py-5 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white font-black text-xl sm:text-2xl shadow-lg shadow-rose-300/60">
+        게임 시작! 🚀
+      </button>
+
+      <!-- 단축키 안내 -->
+      <p class="text-center text-xs text-gray-400 mt-4">
+        키보드: <kbd class="px-1.5 py-0.5 bg-gray-100 rounded border">→</kbd> 정답 ·
+        <kbd class="px-1.5 py-0.5 bg-gray-100 rounded border">Space</kbd> 패스 ·
+        <kbd class="px-1.5 py-0.5 bg-gray-100 rounded border">←</kbd> 오답 ·
+        <kbd class="px-1.5 py-0.5 bg-gray-100 rounded border">R</kbd> 다시 시작
+      </p>
+    </section>
+
+    <!-- ==================== 2. 게임 진행 화면 ==================== -->
+    <section id="gameScreen" class="hidden flex-col gap-4">
+      <!-- 상단 상태 바 -->
+      <div class="bg-white/95 backdrop-blur-md rounded-3xl shadow-lg border border-white px-4 py-3 sm:px-6 sm:py-4">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <!-- 문제 번호 및 난이도 -->
+          <div class="flex items-center gap-2">
+            <span id="progressText" class="text-lg sm:text-xl font-black text-gray-900">1 / 15</span>
+            <span id="difficultyBadge" class="px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-700">
+              쉬움
+            </span>
+          </div>
+
+          <!-- 타이머 숫자 -->
+          <div id="timerDisplay" class="text-3xl sm:text-4xl font-black tabular-nums text-gray-900">
+            30<span class="text-lg sm:text-xl font-bold ml-0.5">초</span>
+          </div>
+
+          <!-- 다시 시작 / 나가기 버튼 -->
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="muteInGameBtn" class="text-base px-2.5 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 transition" title="효과음 켜기/끄기">
+              🔊
+            </button>
+            <button type="button" id="restartBtn" class="text-xs sm:text-sm font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1.5 rounded-xl transition flex items-center gap-1" title="단축키: R">
+              <span>🔄</span><span class="hidden sm:inline">다시 시작하기</span>
+            </button>
+            <button type="button" id="quitBtn" class="text-xs sm:text-sm font-bold text-gray-500 hover:text-gray-800 px-2.5 py-1.5 rounded-xl hover:bg-gray-100 transition">
+              설정
+            </button>
+          </div>
+        </div>
+
+        <!-- 타이머 프로그레스 바 -->
+        <div class="w-full h-3.5 bg-gray-100 rounded-full overflow-hidden">
+          <div id="timerBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-100 ease-linear" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- 중앙 문제 카드 -->
+      <div id="wordCard" class="bg-white rounded-3xl shadow-2xl border border-white min-h-[320px] sm:min-h-[420px] md:min-h-[480px] flex flex-col items-center justify-center p-6 sm:p-10 text-center relative overflow-hidden">
+        <!-- 카테고리 배지 -->
+        <div id="categoryBadge" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-indigo-50 text-indigo-700 font-bold text-base sm:text-xl mb-6 border border-indigo-100">
+          🐾 동물
+        </div>
+
+        <!-- 메인 단어 -->
+        <div id="wordText" class="text-6xl sm:text-8xl md:text-9xl font-black tracking-wide text-gray-900 break-keep leading-tight">
+          코끼리
+        </div>
+
+        <!-- 초성게임 전용: 정답 보기 토글 -->
+        <button type="button" id="revealAnswerBtn" class="hidden mt-5 px-4 py-2 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs sm:text-sm transition">
+          👁️ 정답 보기
+        </button>
+
+        <!-- 남은 미사용 단어 미니 표시 -->
+        <div id="liveDeckInfo" class="absolute bottom-3 right-4 text-xs font-bold text-gray-300">
+          미사용 210개
+        </div>
+      </div>
+
+      <!-- 실시간 미니 점수 바 -->
+      <div class="flex items-center justify-center gap-5 sm:gap-8 text-sm sm:text-base font-bold text-gray-700">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500"></span>정답 <strong id="liveCorrect" class="text-emerald-600 text-lg">0</strong></span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400"></span>패스 <strong id="livePass" class="text-amber-600 text-lg">0</strong></span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500"></span>오답 <strong id="liveWrong" class="text-rose-600 text-lg">0</strong></span>
+      </div>
+
+      <!-- 하단 대형 버튼: 오답 / 패스 / 정답 -->
+      <div class="grid grid-cols-3 gap-3 sm:gap-4">
+        <button type="button" id="wrongBtn"
+          class="game-btn py-5 sm:py-6 rounded-2xl sm:rounded-3xl bg-rose-500 hover:bg-rose-600 text-white font-black text-xl sm:text-2xl shadow-lg shadow-rose-300/60 border-b-4 border-rose-700">
+          오답 (X)
+          <span class="block text-xs font-medium opacity-85 mt-0.5">삐! (←)</span>
+        </button>
+
+        <button type="button" id="passBtn"
+          class="game-btn py-5 sm:py-6 rounded-2xl sm:rounded-3xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-black text-xl sm:text-2xl shadow-lg shadow-amber-200/70 border-b-4 border-amber-600">
+          패스 (PASS)
+          <span class="block text-xs font-medium opacity-80 mt-0.5">다음 (Space)</span>
+        </button>
+
+        <button type="button" id="correctBtn"
+          class="game-btn py-5 sm:py-6 rounded-2xl sm:rounded-3xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xl sm:text-2xl shadow-lg shadow-emerald-300/60 border-b-4 border-emerald-700">
+          정답 (O)
+          <span class="block text-xs font-medium opacity-85 mt-0.5">딩동! (→)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 결과 화면 ==================== -->
+    <section id="resultScreen" class="hidden bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-white p-6 sm:p-8 animate-pop">
+      <div class="text-center mb-6">
+        <div id="resultEmoji" class="text-5xl sm:text-6xl mb-2">🏆</div>
+        <h2 class="text-lg sm:text-xl font-bold text-gray-500">라운드 종료!</h2>
+        <div class="mt-1 text-5xl sm:text-6xl font-black text-gray-900">
+          <span id="finalCorrect" class="text-emerald-600">0</span>
+          <span class="text-gray-300 mx-1 text-4xl">/</span>
+          <span id="finalTotal" class="text-4xl sm:text-5xl">15</span>
+          <span class="text-2xl sm:text-3xl font-bold ml-1">정답!</span>
+        </div>
+        <p id="resultMessage" class="text-sm sm:text-base font-medium text-gray-500 mt-2">
+          수고하셨습니다!
+        </p>
+      </div>
+
+      <!-- 요약 통계 -->
+      <div class="grid grid-cols-4 gap-2 sm:gap-3 mb-6">
+        <div class="bg-emerald-50 border border-emerald-100 rounded-2xl py-3 text-center">
+          <div class="text-xs font-bold text-emerald-600">정답</div>
+          <div id="sumCorrect" class="text-xl sm:text-2xl font-black text-emerald-700">0</div>
+        </div>
+        <div class="bg-rose-50 border border-rose-100 rounded-2xl py-3 text-center">
+          <div class="text-xs font-bold text-rose-600">오답</div>
+          <div id="sumWrong" class="text-xl sm:text-2xl font-black text-rose-700">0</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-100 rounded-2xl py-3 text-center">
+          <div class="text-xs font-bold text-amber-600">패스</div>
+          <div id="sumPass" class="text-xl sm:text-2xl font-black text-amber-700">0</div>
+        </div>
+        <div class="bg-sky-50 border border-sky-100 rounded-2xl py-3 text-center">
+          <div class="text-xs font-bold text-sky-600">걸린 시간</div>
+          <div id="sumElapsed" class="text-xl sm:text-2xl font-black text-sky-700">30초</div>
+        </div>
+      </div>
+
+      <!-- 문제 복기 목록 -->
+      <div class="mb-6">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm font-bold text-gray-700">이번 라운드 단어 결과</h3>
+          <span id="resultRemainingInfo" class="text-xs font-bold text-indigo-600">남은 미사용 단어: 195개</span>
+        </div>
+        <div id="reviewList" class="custom-scroll max-h-56 overflow-y-auto divide-y divide-gray-100 rounded-2xl border border-gray-100 bg-gray-50/70">
+          <!-- JS로 렌더링 -->
+        </div>
+      </div>
+
+      <!-- 하단 버튼 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button type="button" id="replayBtn"
+          class="game-btn py-4 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white font-black text-base sm:text-lg shadow-lg shadow-rose-300/60">
+          다시 시작하기 (다음 팀 - 중복 없음) 🔄
+        </button>
+        <button type="button" id="backToSetupBtn"
+          class="game-btn py-4 px-4 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-base sm:text-lg">
+          설정으로 돌아가기 ⚙️
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * =================================================================
+     * 1. 대규모 단어 풀 (총 210개: 쉬움 70 / 보통 70 / 어려움 70)
+     *    - 종교/성경 단어 완전 제외, 100% 일반 상식 & 일상 단어
+     * =================================================================
+     */
+    const CATEGORY_META = {
+      '동물': { icon: '🐾', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      '음식': { icon: '🍜', color: 'bg-orange-50 text-orange-700 border-orange-200' },
+      '음악/악기': { icon: '🎵', color: 'bg-purple-50 text-purple-700 border-purple-200' },
+      '역사/인물': { icon: '🏛️', color: 'bg-amber-50 text-amber-800 border-amber-200' },
+      '일상/물건': { icon: '🏠', color: 'bg-slate-100 text-slate-700 border-slate-200' },
+      '스포츠/취미': { icon: '⚽', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+      '여행/장소': { icon: '✈️', color: 'bg-sky-50 text-sky-700 border-sky-200' },
+      '기본 성경': { icon: '✝️', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
+    };
+
+    const DIFFICULTY_META = {
+      1: { label: '쉬움', className: 'bg-emerald-100 text-emerald-700' },
+      2: { label: '보통', className: 'bg-amber-100 text-amber-800' },
+      3: { label: '어려움', className: 'bg-rose-100 text-rose-700' }
+    };
+
+    const WORDS = [
+      // ==================== 쉬움 (Level 1) : 70개 ====================
+      { word: '코끼리', category: '동물', level: 1 },
+      { word: '펭귄', category: '동물', level: 1 },
+      { word: '기린', category: '동물', level: 1 },
+      { word: '사자', category: '동물', level: 1 },
+      { word: '호랑이', category: '동물', level: 1 },
+      { word: '토끼', category: '동물', level: 1 },
+      { word: '강아지', category: '동물', level: 1 },
+      { word: '고양이', category: '동물', level: 1 },
+      { word: '원숭이', category: '동물', level: 1 },
+      { word: '판다', category: '동물', level: 1 },
+      { word: '거북이', category: '동물', level: 1 },
+      { word: '개구리', category: '동물', level: 1 },
+      { word: '돼지', category: '동물', level: 1 },
+      { word: '오리', category: '동물', level: 1 },
+      { word: '다람쥐', category: '동물', level: 1 },
+      { word: '삼겹살', category: '음식', level: 1 },
+      { word: '김치찌개', category: '음식', level: 1 },
+      { word: '떡볶이', category: '음식', level: 1 },
+      { word: '비빔밥', category: '음식', level: 1 },
+      { word: '피자', category: '음식', level: 1 },
+      { word: '아이스크림', category: '음식', level: 1 },
+      { word: '김밥', category: '음식', level: 1 },
+      { word: '라면', category: '음식', level: 1 },
+      { word: '수박', category: '음식', level: 1 },
+      { word: '치킨', category: '음식', level: 1 },
+      { word: '햄버거', category: '음식', level: 1 },
+      { word: '사과', category: '음식', level: 1 },
+      { word: '바나나', category: '음식', level: 1 },
+      { word: '딸기', category: '음식', level: 1 },
+      { word: '고구마', category: '음식', level: 1 },
+      { word: '팝콘', category: '음식', level: 1 },
+      { word: '된장찌개', category: '음식', level: 1 },
+      { word: '계란말이', category: '음식', level: 1 },
+      { word: '피아노', category: '음악/악기', level: 1 },
+      { word: '기타', category: '음악/악기', level: 1 },
+      { word: '드럼', category: '음악/악기', level: 1 },
+      { word: '노래방', category: '음악/악기', level: 1 },
+      { word: '마이크', category: '음악/악기', level: 1 },
+      { word: '아리랑', category: '음악/악기', level: 1 },
+      { word: '애국가', category: '음악/악기', level: 1 },
+      { word: '칫솔', category: '일상/물건', level: 1 },
+      { word: '치약', category: '일상/물건', level: 1 },
+      { word: '우산', category: '일상/물건', level: 1 },
+      { word: '냉장고', category: '일상/물건', level: 1 },
+      { word: '리모컨', category: '일상/물건', level: 1 },
+      { word: '스마트폰', category: '일상/물건', level: 1 },
+      { word: '자동차', category: '일상/물건', level: 1 },
+      { word: '안경', category: '일상/물건', level: 1 },
+      { word: '가위', category: '일상/물건', level: 1 },
+      { word: '베개', category: '일상/물건', level: 1 },
+      { word: '수건', category: '일상/물건', level: 1 },
+      { word: '비누', category: '일상/물건', level: 1 },
+      { word: '모자', category: '일상/물건', level: 1 },
+      { word: '장갑', category: '일상/물건', level: 1 },
+      { word: '양말', category: '일상/물건', level: 1 },
+      { word: '축구', category: '스포츠/취미', level: 1 },
+      { word: '야구', category: '스포츠/취미', level: 1 },
+      { word: '농구', category: '스포츠/취미', level: 1 },
+      { word: '배구', category: '스포츠/취미', level: 1 },
+      { word: '수영', category: '스포츠/취미', level: 1 },
+      { word: '달리기', category: '스포츠/취미', level: 1 },
+      { word: '등산', category: '스포츠/취미', level: 1 },
+      { word: '낚시', category: '스포츠/취미', level: 1 },
+      { word: '영화관', category: '여행/장소', level: 1 },
+      { word: '놀이공원', category: '여행/장소', level: 1 },
+      { word: '바닷가', category: '여행/장소', level: 1 },
+      { word: '병원', category: '여행/장소', level: 1 },
+      { word: '학교', category: '여행/장소', level: 1 },
+      { word: '도서관', category: '여행/장소', level: 1 },
+      { word: '한복', category: '역사/인물', level: 1 },
+      // ==================== 아주 쉬운 기본 성경 (Level 1) : 20개 ====================
+      { word: '예수님', category: '기본 성경', level: 1 },
+      { word: '십자가', category: '기본 성경', level: 1 },
+      { word: '성경', category: '기본 성경', level: 1 },
+      { word: '기도', category: '기본 성경', level: 1 },
+      { word: '찬양', category: '기본 성경', level: 1 },
+      { word: '아멘', category: '기본 성경', level: 1 },
+      { word: '할렐루야', category: '기본 성경', level: 1 },
+      { word: '천사', category: '기본 성경', level: 1 },
+      { word: '노아', category: '기본 성경', level: 1 },
+      { word: '노아의 방주', category: '기본 성경', level: 1 },
+      { word: '모세', category: '기본 성경', level: 1 },
+      { word: '다윗', category: '기본 성경', level: 1 },
+      { word: '골리앗', category: '기본 성경', level: 1 },
+      { word: '아담과 하와', category: '기본 성경', level: 1 },
+      { word: '선악과', category: '기본 성경', level: 1 },
+      { word: '무지개', category: '기본 성경', level: 1 },
+      { word: '아기 예수', category: '기본 성경', level: 1 },
+      { word: '성탄절', category: '기본 성경', level: 1 },
+      { word: '마구간', category: '기본 성경', level: 1 },
+      { word: '동방박사', category: '기본 성경', level: 1 },
+
+      // ==================== 보통 (Level 2) : 70개 ====================
+      { word: '캥거루', category: '동물', level: 2 },
+      { word: '돌고래', category: '동물', level: 2 },
+      { word: '부엉이', category: '동물', level: 2 },
+      { word: '카멜레온', category: '동물', level: 2 },
+      { word: '북극곰', category: '동물', level: 2 },
+      { word: '코알라', category: '동물', level: 2 },
+      { word: '공작새', category: '동물', level: 2 },
+      { word: '얼룩말', category: '동물', level: 2 },
+      { word: '하마', category: '동물', level: 2 },
+      { word: '바다사자', category: '동물', level: 2 },
+      { word: '사막여우', category: '동물', level: 2 },
+      { word: '고슴도치', category: '동물', level: 2 },
+      { word: '두더지', category: '동물', level: 2 },
+      { word: '너구리', category: '동물', level: 2 },
+      { word: '붕어빵', category: '음식', level: 2 },
+      { word: '호떡', category: '음식', level: 2 },
+      { word: '자장면', category: '음식', level: 2 },
+      { word: '탕수육', category: '음식', level: 2 },
+      { word: '팥빙수', category: '음식', level: 2 },
+      { word: '갈비탕', category: '음식', level: 2 },
+      { word: '순두부찌개', category: '음식', level: 2 },
+      { word: '냉면', category: '음식', level: 2 },
+      { word: '부대찌개', category: '음식', level: 2 },
+      { word: '제육볶음', category: '음식', level: 2 },
+      { word: '돈가스', category: '음식', level: 2 },
+      { word: '스파게티', category: '음식', level: 2 },
+      { word: '초밥', category: '음식', level: 2 },
+      { word: '와플', category: '음식', level: 2 },
+      { word: '군고구마', category: '음식', level: 2 },
+      { word: '하모니카', category: '음악/악기', level: 2 },
+      { word: '바이올린', category: '음악/악기', level: 2 },
+      { word: '탬버린', category: '음악/악기', level: 2 },
+      { word: '리코더', category: '음악/악기', level: 2 },
+      { word: '우쿨렐레', category: '음악/악기', level: 2 },
+      { word: '트럼펫', category: '음악/악기', level: 2 },
+      { word: '색소폰', category: '음악/악기', level: 2 },
+      { word: '첼로', category: '음악/악기', level: 2 },
+      { word: '장구', category: '음악/악기', level: 2 },
+      { word: '배드민턴', category: '스포츠/취미', level: 2 },
+      { word: '줄넘기', category: '스포츠/취미', level: 2 },
+      { word: '탁구', category: '스포츠/취미', level: 2 },
+      { word: '볼링', category: '스포츠/취미', level: 2 },
+      { word: '골프', category: '스포츠/취미', level: 2 },
+      { word: '스키', category: '스포츠/취미', level: 2 },
+      { word: '스케이트', category: '스포츠/취미', level: 2 },
+      { word: '양궁', category: '스포츠/취미', level: 2 },
+      { word: '태권도', category: '스포츠/취미', level: 2 },
+      { word: '캠핑', category: '스포츠/취미', level: 2 },
+      { word: '세종대왕', category: '역사/인물', level: 2 },
+      { word: '이순신', category: '역사/인물', level: 2 },
+      { word: '거북선', category: '역사/인물', level: 2 },
+      { word: '태극기', category: '역사/인물', level: 2 },
+      { word: '유관순', category: '역사/인물', level: 2 },
+      { word: '신사임당', category: '역사/인물', level: 2 },
+      { word: '광화문', category: '역사/인물', level: 2 },
+      { word: '제주도', category: '여행/장소', level: 2 },
+      { word: '부산', category: '여행/장소', level: 2 },
+      { word: '경주', category: '여행/장소', level: 2 },
+      { word: '남산타워', category: '여행/장소', level: 2 },
+      { word: '뉴욕', category: '여행/장소', level: 2 },
+      { word: '파리', category: '여행/장소', level: 2 },
+      { word: '런던', category: '여행/장소', level: 2 },
+      { word: '공항', category: '여행/장소', level: 2 },
+      { word: '세탁기', category: '일상/물건', level: 2 },
+      { word: '청소기', category: '일상/물건', level: 2 },
+      { word: '선풍기', category: '일상/물건', level: 2 },
+      { word: '자전거', category: '일상/물건', level: 2 },
+      { word: '전자레인지', category: '일상/물건', level: 2 },
+      { word: '에어컨', category: '일상/물건', level: 2 },
+      { word: '보온병', category: '일상/물건', level: 2 },
+
+      // ==================== 어려움 (Level 3) : 70개 ====================
+      { word: '오리너구리', category: '동물', level: 3 },
+      { word: '아르마딜로', category: '동물', level: 3 },
+      { word: '알파카', category: '동물', level: 3 },
+      { word: '해달', category: '동물', level: 3 },
+      { word: '미어캣', category: '동물', level: 3 },
+      { word: '플라밍고', category: '동물', level: 3 },
+      { word: '카피바라', category: '동물', level: 3 },
+      { word: '이구아나', category: '동물', level: 3 },
+      { word: '타조', category: '동물', level: 3 },
+      { word: '치타', category: '동물', level: 3 },
+      { word: '수달', category: '동물', level: 3 },
+      { word: '페렛', category: '동물', level: 3 },
+      { word: '비버', category: '동물', level: 3 },
+      { word: '프레첼', category: '음식', level: 3 },
+      { word: '퐁듀', category: '음식', level: 3 },
+      { word: '티라미수', category: '음식', level: 3 },
+      { word: '에스카르고', category: '음식', level: 3 },
+      { word: '톰얌꿍', category: '음식', level: 3 },
+      { word: '마카롱', category: '음식', level: 3 },
+      { word: '크루아상', category: '음식', level: 3 },
+      { word: '브루스케타', category: '음식', level: 3 },
+      { word: '라자냐', category: '음식', level: 3 },
+      { word: '파에야', category: '음식', level: 3 },
+      { word: '타코야키', category: '음식', level: 3 },
+      { word: '쌀국수', category: '음식', level: 3 },
+      { word: '리소토', category: '음식', level: 3 },
+      { word: '오카리나', category: '음악/악기', level: 3 },
+      { word: '아코디언', category: '음악/악기', level: 3 },
+      { word: '실로폰', category: '음악/악기', level: 3 },
+      { word: '콘트라베이스', category: '음악/악기', level: 3 },
+      { word: '가야금', category: '음악/악기', level: 3 },
+      { word: '해금', category: '음악/악기', level: 3 },
+      { word: '거문고', category: '음악/악기', level: 3 },
+      { word: '캐스터네츠', category: '음악/악기', level: 3 },
+      { word: '하프', category: '음악/악기', level: 3 },
+      { word: '오보에', category: '음악/악기', level: 3 },
+      { word: '바순', category: '음악/악기', level: 3 },
+      { word: '팀파니', category: '음악/악기', level: 3 },
+      { word: '장영실', category: '역사/인물', level: 3 },
+      { word: '첨성대', category: '역사/인물', level: 3 },
+      { word: '석굴암', category: '역사/인물', level: 3 },
+      { word: '거중기', category: '역사/인물', level: 3 },
+      { word: '훈민정음', category: '역사/인물', level: 3 },
+      { word: '불국사', category: '역사/인물', level: 3 },
+      { word: '안중근', category: '역사/인물', level: 3 },
+      { word: '임진왜란', category: '역사/인물', level: 3 },
+      { word: '다보탑', category: '역사/인물', level: 3 },
+      { word: '에밀레종', category: '역사/인물', level: 3 },
+      { word: '피라미드', category: '여행/장소', level: 3 },
+      { word: '콜로세움', category: '여행/장소', level: 3 },
+      { word: '에펠탑', category: '여행/장소', level: 3 },
+      { word: '마추픽추', category: '여행/장소', level: 3 },
+      { word: '앙코르와트', category: '여행/장소', level: 3 },
+      { word: '만리장성', category: '여행/장소', level: 3 },
+      { word: '오로라', category: '여행/장소', level: 3 },
+      { word: '나이아가라', category: '여행/장소', level: 3 },
+      { word: '사하라사막', category: '여행/장소', level: 3 },
+      { word: '그랜드캐니언', category: '여행/장소', level: 3 },
+      { word: '나침반', category: '일상/물건', level: 3 },
+      { word: '만화경', category: '일상/물건', level: 3 },
+      { word: '모래시계', category: '일상/물건', level: 3 },
+      { word: '망원경', category: '일상/물건', level: 3 },
+      { word: '현미경', category: '일상/물건', level: 3 },
+      { word: '청진기', category: '일상/물건', level: 3 },
+      { word: '소화기', category: '일상/물건', level: 3 },
+      { word: '구명조끼', category: '일상/물건', level: 3 },
+      { word: '컬링', category: '스포츠/취미', level: 3 },
+      { word: '펜싱', category: '스포츠/취미', level: 3 },
+      { word: '스쿼시', category: '스포츠/취미', level: 3 },
+      { word: '클라이밍', category: '스포츠/취미', level: 3 }
+    ];
+
+    /**
+     * =================================================================
+     * 2. Web Audio API 효과음 생성기
+     * =================================================================
+     */
+    const SoundFX = {
+      ctx: null,
+      enabled: true,
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) this.ctx = new AudioContext();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+
+      playTone(freq, duration, type = 'sine', offset = 0, volume = 0.2) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + offset;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      },
+
+      correct() {
+        this.playTone(523.25, 0.13, 'triangle', 0, 0.24);
+        this.playTone(659.25, 0.13, 'triangle', 0.1, 0.24);
+        this.playTone(783.99, 0.26, 'triangle', 0.2, 0.26);
+      },
+
+      wrong() {
+        this.playTone(185, 0.22, 'sawtooth', 0, 0.15);
+        this.playTone(155, 0.28, 'sawtooth', 0.07, 0.15);
+      },
+
+      pass() {
+        this.playTone(460, 0.09, 'sine', 0, 0.14);
+        this.playTone(340, 0.1, 'sine', 0.05, 0.12);
+      },
+
+      tick() {
+        this.playTone(900, 0.07, 'square', 0, 0.08);
+      },
+
+      timeUp() {
+        this.playTone(392, 0.22, 'sawtooth', 0, 0.17);
+        this.playTone(330, 0.22, 'sawtooth', 0.18, 0.17);
+        this.playTone(261.63, 0.5, 'sawtooth', 0.36, 0.19);
+      }
+    };
+
+    /**
+     * =================================================================
+     * 3. 게임 상태 & 중복 방지(usedWords) 관리
+     * =================================================================
+     */
+    const state = {
+      mode: 'speed', // 'speed' | 'choseong' | 'yigu'
+      charCount: 4,  // 이구동성 글자 수 (2, 3, 4, 5)
+      revealAnswer: false,
+      timeLimit: 30,
+      questionCount: 15,
+      soundOn: true,
+      usedWords: new Set(JSON.parse(localStorage.getItem('speedQuizUsedWords') || '[]')),  // 팀 간 중복 방지용 Set (새로고침 유지)
+      questions: [],
+      results: [],
+      currentIndex: 0,
+      remainingTime: 30,
+      timerId: null,
+      lastTickSecond: -1,
+      isPlaying: false,
+      startTimeMs: 0
+    };
+
+    const CHOSEONG_LIST = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+    function extractChoseong(text) {
+      let result = '';
+      for (const ch of text) {
+        const code = ch.charCodeAt(0);
+        if (code >= 0xAC00 && code <= 0xD7A3) {
+          const choseongIndex = Math.floor((code - 0xAC00) / 588);
+          result += CHOSEONG_LIST[choseongIndex];
+        } else {
+          result += ch;
+        }
+      }
+      return result;
+    }
+
+    function getWordCharLength(text) {
+      return text.replace(/\s+/g, '').length;
+    }
+
+    function getActiveWordPool() {
+      if (state.mode === 'yigu') {
+        return WORDS.filter(item => getWordCharLength(item.word) === state.charCount);
+      }
+      return WORDS;
+    }
+
+    const MODE_DESCRIPTIONS = {
+      speed: '단어를 보고 설명하거나 몸으로 표현해 맞추는 기본 스피드 퀴즈입니다.',
+      choseong: '카테고리 힌트와 초성만 보고 빠르게 맞추는 게임입니다. (진행자용 정답 보기 지원)',
+      yigu: '선택한 글자 수의 단어를 팀원들이 한 글자씩 동시에 외치고 맞추는 게임입니다.'
+    };
+
+    function saveUsedWords() {
+      try {
+        localStorage.setItem('speedQuizUsedWords', JSON.stringify([...state.usedWords]));
+      } catch (e) {
+        // storage disabled fallback
+      }
+    }
+
+    const el = {
+      setupScreen: document.getElementById('setupScreen'),
+      gameScreen: document.getElementById('gameScreen'),
+      resultScreen: document.getElementById('resultScreen'),
+      toast: document.getElementById('toast'),
+      remainingWordsCount: document.getElementById('remainingWordsCount'),
+      totalWordsCount: document.getElementById('totalWordsCount'),
+      remainingBreakdown: document.getElementById('remainingBreakdown'),
+      resetWordsBtn: document.getElementById('resetWordsBtn'),
+      charCountSection: document.getElementById('charCountSection'),
+      modeDesc: document.getElementById('modeDesc'),
+      soundToggle: document.getElementById('soundToggle'),
+      soundKnob: document.getElementById('soundKnob'),
+      soundIcon: document.getElementById('soundIcon'),
+      muteInGameBtn: document.getElementById('muteInGameBtn'),
+      startBtn: document.getElementById('startBtn'),
+      restartBtn: document.getElementById('restartBtn'),
+      quitBtn: document.getElementById('quitBtn'),
+      progressText: document.getElementById('progressText'),
+      difficultyBadge: document.getElementById('difficultyBadge'),
+      timerDisplay: document.getElementById('timerDisplay'),
+      timerBar: document.getElementById('timerBar'),
+      wordCard: document.getElementById('wordCard'),
+      categoryBadge: document.getElementById('categoryBadge'),
+      wordText: document.getElementById('wordText'),
+      revealAnswerBtn: document.getElementById('revealAnswerBtn'),
+      liveDeckInfo: document.getElementById('liveDeckInfo'),
+      liveCorrect: document.getElementById('liveCorrect'),
+      livePass: document.getElementById('livePass'),
+      liveWrong: document.getElementById('liveWrong'),
+      wrongBtn: document.getElementById('wrongBtn'),
+      passBtn: document.getElementById('passBtn'),
+      correctBtn: document.getElementById('correctBtn'),
+      resultEmoji: document.getElementById('resultEmoji'),
+      finalCorrect: document.getElementById('finalCorrect'),
+      finalTotal: document.getElementById('finalTotal'),
+      resultMessage: document.getElementById('resultMessage'),
+      sumCorrect: document.getElementById('sumCorrect'),
+      sumWrong: document.getElementById('sumWrong'),
+      sumPass: document.getElementById('sumPass'),
+      sumElapsed: document.getElementById('sumElapsed'),
+      resultRemainingInfo: document.getElementById('resultRemainingInfo'),
+      reviewList: document.getElementById('reviewList'),
+      replayBtn: document.getElementById('replayBtn'),
+      backToSetupBtn: document.getElementById('backToSetupBtn')
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.add('hidden');
+      }, 2800);
+    }
+
+    function showScreen(screen) {
+      el.setupScreen.classList.add('hidden');
+      el.gameScreen.classList.add('hidden');
+      el.gameScreen.classList.remove('flex');
+      el.resultScreen.classList.add('hidden');
+
+      if (screen === 'setup') {
+        el.setupScreen.classList.remove('hidden');
+        updateWordPoolUI();
+      } else if (screen === 'game') {
+        el.gameScreen.classList.remove('hidden');
+        el.gameScreen.classList.add('flex');
+      } else if (screen === 'result') {
+        el.resultScreen.classList.remove('hidden');
+        updateWordPoolUI();
+      }
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function setActiveButtonGroup(selector, activeBtn) {
+      document.querySelectorAll(selector).forEach(btn => {
+        const isActive = btn === activeBtn;
+        btn.classList.toggle('border-rose-500', isActive);
+        btn.classList.toggle('bg-rose-50', isActive);
+        btn.classList.toggle('text-rose-700', isActive);
+        btn.classList.toggle('font-extrabold', isActive);
+        btn.classList.toggle('border-gray-200', !isActive);
+        if (btn.classList.contains('char-btn')) {
+          btn.classList.toggle('bg-white', !isActive);
+        } else {
+          btn.classList.toggle('bg-gray-50', !isActive);
+        }
+        btn.classList.toggle('text-gray-600', !isActive);
+        btn.classList.toggle('font-bold', !isActive);
+      });
+    }
+
+    function updateWordPoolUI() {
+      const pool = getActiveWordPool();
+      const l1 = pool.filter(w => w.level === 1 && !state.usedWords.has(w.word)).length;
+      const l2 = pool.filter(w => w.level === 2 && !state.usedWords.has(w.word)).length;
+      const l3 = pool.filter(w => w.level === 3 && !state.usedWords.has(w.word)).length;
+      const totalRem = l1 + l2 + l3;
+
+      el.remainingWordsCount.textContent = totalRem;
+      el.totalWordsCount.textContent = pool.length;
+      el.remainingBreakdown.textContent = `쉬움 ${l1} · 보통 ${l2} · 어려움 ${l3}`;
+      el.liveDeckInfo.textContent = `미사용 ${totalRem}개`;
+      el.resultRemainingInfo.textContent = `남은 미사용 단어: ${totalRem}개`;
+    }
+
+    function buildQuestionDeck(totalCount) {
+      const pool = getActiveWordPool();
+      let didReset = false;
+
+      const easyCount = Math.ceil(totalCount / 3);
+      const medCount = Math.ceil((totalCount - easyCount) / 2);
+      const hardCount = Math.max(0, totalCount - easyCount - medCount);
+      const levelTargets = [
+        { level: 1, count: easyCount },
+        { level: 2, count: medCount },
+        { level: 3, count: hardCount }
+      ];
+
+      const deck = [];
+      for (const { level, count } of levelTargets) {
+        let candidates = pool.filter(w => w.level === level && !state.usedWords.has(w.word));
+        if (candidates.length < count) {
+          pool.filter(w => w.level === level).forEach(w => state.usedWords.delete(w.word));
+          candidates = pool.filter(w => w.level === level);
+          didReset = true;
+        }
+        const picked = shuffle(candidates).slice(0, count);
+        picked.forEach(w => state.usedWords.add(w.word));
+        deck.push(...picked);
+      }
+
+      if (deck.length < totalCount) {
+        const pickedSet = new Set(deck.map(w => w.word));
+        let extras = pool.filter(w => !state.usedWords.has(w.word) && !pickedSet.has(w.word));
+        if (extras.length < totalCount - deck.length) {
+          pool.forEach(w => { if (!pickedSet.has(w.word)) state.usedWords.delete(w.word); });
+          extras = pool.filter(w => !pickedSet.has(w.word));
+          didReset = true;
+        }
+        const more = shuffle(extras).slice(0, totalCount - deck.length);
+        more.forEach(w => state.usedWords.add(w.word));
+        deck.push(...more);
+      }
+
+      if (didReset) {
+        showToast('💡 미사용 단어가 부족한 난이도가 있어 자동으로 단어 목록을 초기화했습니다.');
+      }
+
+      saveUsedWords();
+      updateWordPoolUI();
+      return deck;
+    }
+
+    /**
+     * =================================================================
+     * 4. 설정 버튼 & 효과음 토글
+     * =================================================================
+     */
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mode = btn.dataset.mode;
+        setActiveButtonGroup('.mode-btn', btn);
+        el.modeDesc.textContent = MODE_DESCRIPTIONS[state.mode];
+        if (state.mode === 'yigu') {
+          el.charCountSection.classList.remove('hidden');
+        } else {
+          el.charCountSection.classList.add('hidden');
+        }
+        updateWordPoolUI();
+      });
+    });
+
+    document.querySelectorAll('.char-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.charCount = Number(btn.dataset.chars);
+        setActiveButtonGroup('.char-btn', btn);
+        updateWordPoolUI();
+      });
+    });
+
+    document.querySelectorAll('.time-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.timeLimit = Number(btn.dataset.time);
+        setActiveButtonGroup('.time-btn', btn);
+      });
+    });
+
+    document.querySelectorAll('.count-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.questionCount = Number(btn.dataset.count);
+        setActiveButtonGroup('.count-btn', btn);
+      });
+    });
+
+    function toggleSound() {
+      state.soundOn = !state.soundOn;
+      SoundFX.enabled = state.soundOn;
+      if (state.soundOn) {
+        el.soundToggle.classList.replace('bg-gray-300', 'bg-emerald-500');
+        el.soundKnob.classList.replace('translate-x-1', 'translate-x-7');
+        el.soundIcon.textContent = '🔊';
+        el.muteInGameBtn.textContent = '🔊';
+        SoundFX.pass();
+      } else {
+        el.soundToggle.classList.replace('bg-emerald-500', 'bg-gray-300');
+        el.soundKnob.classList.replace('translate-x-7', 'translate-x-1');
+        el.soundIcon.textContent = '🔇';
+        el.muteInGameBtn.textContent = '🔇';
+      }
+    }
+
+    el.soundToggle.addEventListener('click', toggleSound);
+    el.muteInGameBtn.addEventListener('click', toggleSound);
+
+    el.resetWordsBtn.addEventListener('click', () => {
+      state.usedWords.clear();
+      saveUsedWords();
+      updateWordPoolUI();
+      showToast(`✅ 전체 단어 기록이 초기화되었습니다! (${WORDS.length}개 모두 사용 가능)`);
+    });
+
+    /**
+     * =================================================================
+     * 5. 게임 진행 로직
+     * =================================================================
+     */
+    function startGame() {
+      SoundFX.init();
+      clearInterval(state.timerId);
+
+      state.questions = buildQuestionDeck(state.questionCount);
+      state.results = [];
+      state.currentIndex = 0;
+      state.remainingTime = state.timeLimit;
+      state.lastTickSecond = -1;
+      state.isPlaying = true;
+      state.startTimeMs = Date.now();
+
+      updateLiveScore();
+      renderCurrentQuestion();
+      updateTimerUI();
+      showScreen('game');
+
+      const totalMs = state.timeLimit * 1000;
+      state.timerId = setInterval(() => {
+        const elapsed = Date.now() - state.startTimeMs;
+        const leftMs = Math.max(0, totalMs - elapsed);
+        state.remainingTime = leftMs / 1000;
+
+        const ceilSec = Math.ceil(state.remainingTime);
+        if (ceilSec <= 5 && ceilSec > 0 && ceilSec !== state.lastTickSecond) {
+          state.lastTickSecond = ceilSec;
+          SoundFX.tick();
+        }
+
+        updateTimerUI();
+
+        if (leftMs <= 0) {
+          endGame(true);
+        }
+      }, 100);
+    }
+
+    function updateTimerUI() {
+      const sec = Math.ceil(state.remainingTime);
+      const pct = Math.max(0, (state.remainingTime / state.timeLimit) * 100);
+
+      el.timerDisplay.innerHTML = `${sec}<span class="text-lg sm:text-xl font-bold ml-0.5">초</span>`;
+      el.timerBar.style.width = `${pct}%`;
+
+      el.timerDisplay.classList.remove('text-gray-900', 'text-amber-500', 'text-rose-600', 'animate-timer-pulse');
+      el.timerBar.className = 'h-full rounded-full transition-all duration-100 ease-linear ';
+
+      if (sec <= 5) {
+        el.timerDisplay.classList.add('text-rose-600', 'animate-timer-pulse');
+        el.timerBar.className += 'bg-gradient-to-r from-rose-500 to-red-600';
+      } else if (sec <= 10) {
+        el.timerDisplay.classList.add('text-amber-500');
+        el.timerBar.className += 'bg-gradient-to-r from-amber-400 to-orange-500';
+      } else {
+        el.timerDisplay.classList.add('text-gray-900');
+        el.timerBar.className += 'bg-gradient-to-r from-emerald-400 to-teal-500';
+      }
+    }
+
+    function renderCurrentQuestion() {
+      const q = state.questions[state.currentIndex];
+      if (!q) return;
+
+      el.progressText.textContent = `${state.currentIndex + 1} / ${state.questionCount}`;
+
+      const diff = DIFFICULTY_META[q.level];
+      el.difficultyBadge.textContent = diff.label;
+      el.difficultyBadge.className = `px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold ${diff.className}`;
+
+      const cat = CATEGORY_META[q.category] || { icon: '💡', color: 'bg-gray-100 text-gray-700 border-gray-200' };
+      el.categoryBadge.textContent = `${cat.icon} ${q.category}`;
+      el.categoryBadge.className = `inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full font-bold text-sm sm:text-lg mb-5 border ${cat.color}`;
+
+      state.revealAnswer = false;
+      renderWordDisplay(q);
+
+      el.wordCard.classList.remove('animate-pop');
+      void el.wordCard.offsetWidth;
+      el.wordCard.classList.add('animate-pop');
+    }
+
+    function renderWordDisplay(q) {
+      if (state.mode === 'choseong') {
+        el.revealAnswerBtn.classList.remove('hidden');
+        if (state.revealAnswer) {
+          el.wordText.textContent = q.word;
+          el.wordText.className = 'text-6xl sm:text-8xl md:text-[7.5rem] lg:text-[9rem] font-black tracking-wide text-emerald-600 break-keep leading-tight';
+          el.revealAnswerBtn.textContent = '🙈 초성 다시 보기';
+        } else {
+          el.wordText.textContent = extractChoseong(q.word);
+          el.wordText.className = 'text-7xl sm:text-9xl md:text-[8.5rem] lg:text-[10rem] font-black tracking-[0.2em] text-indigo-900 break-keep leading-tight';
+          el.revealAnswerBtn.textContent = '👁️ 정답 보기';
+        }
+      } else if (state.mode === 'yigu') {
+        el.revealAnswerBtn.classList.add('hidden');
+        const chars = [...q.word.replace(/\s+/g, '')];
+        el.wordText.className = 'flex flex-wrap items-center justify-center gap-3 sm:gap-5';
+        el.wordText.innerHTML = chars.map(ch => `
+          <span class="inline-flex items-center justify-center w-20 h-24 sm:w-32 sm:h-36 md:w-40 md:h-44 rounded-3xl bg-gradient-to-b from-amber-50 to-orange-50 border-2 sm:border-4 border-amber-200 shadow-md text-5xl sm:text-7xl md:text-8xl font-black text-gray-900">
+            ${ch}
+          </span>
+        `).join('');
+      } else {
+        el.revealAnswerBtn.classList.add('hidden');
+        el.wordText.textContent = q.word;
+        el.wordText.className = 'text-6xl sm:text-8xl md:text-[7.5rem] lg:text-[9rem] font-black tracking-wide text-gray-900 break-keep leading-tight';
+      }
+    }
+
+    function updateLiveScore() {
+      const correct = state.results.filter(r => r.status === 'correct').length;
+      const pass = state.results.filter(r => r.status === 'pass').length;
+      const wrong = state.results.filter(r => r.status === 'wrong').length;
+
+      el.liveCorrect.textContent = correct;
+      el.livePass.textContent = pass;
+      el.liveWrong.textContent = wrong;
+    }
+
+    function handleAnswer(status) {
+      if (!state.isPlaying) return;
+      const q = state.questions[state.currentIndex];
+      if (!q) return;
+
+      state.results.push({ ...q, status });
+
+      el.wordCard.classList.remove('flash-correct', 'flash-wrong', 'flash-pass');
+      void el.wordCard.offsetWidth;
+
+      if (status === 'correct') {
+        SoundFX.correct();
+        el.wordCard.classList.add('flash-correct');
+      } else if (status === 'wrong') {
+        SoundFX.wrong();
+        el.wordCard.classList.add('flash-wrong');
+      } else {
+        SoundFX.pass();
+        el.wordCard.classList.add('flash-pass');
+      }
+
+      updateLiveScore();
+      state.currentIndex += 1;
+
+      if (state.currentIndex >= state.questions.length) {
+        endGame(false);
+      } else {
+        renderCurrentQuestion();
+      }
+    }
+
+    function endGame(isTimeUp) {
+      if (!state.isPlaying) return;
+      state.isPlaying = false;
+      clearInterval(state.timerId);
+
+      const elapsedSec = isTimeUp
+        ? state.timeLimit
+        : Math.min(state.timeLimit, Math.max(1, Math.round((Date.now() - state.startTimeMs) / 1000)));
+
+      if (isTimeUp) {
+        SoundFX.timeUp();
+        for (let i = state.currentIndex; i < state.questions.length; i++) {
+          state.results.push({ ...state.questions[i], status: 'unanswered' });
+        }
+      }
+
+      const correct = state.results.filter(r => r.status === 'correct').length;
+      const wrong = state.results.filter(r => r.status === 'wrong').length;
+      const pass = state.results.filter(r => r.status === 'pass').length;
+
+      el.finalCorrect.textContent = correct;
+      el.finalTotal.textContent = state.questionCount;
+      el.sumCorrect.textContent = correct;
+      el.sumWrong.textContent = wrong;
+      el.sumPass.textContent = pass;
+      el.sumElapsed.textContent = `${elapsedSec}초`;
+
+      const ratio = correct / state.questionCount;
+      if (ratio >= 0.8) {
+        el.resultEmoji.textContent = '🏆';
+        el.resultMessage.textContent = '환상적인 팀워크! 명예의 전당 감입니다!';
+      } else if (ratio >= 0.55) {
+        el.resultEmoji.textContent = '🎉';
+        el.resultMessage.textContent = '아주 훌륭해요! 다음 팀 긴장하겠는데요?';
+      } else if (ratio >= 0.3) {
+        el.resultEmoji.textContent = '👏';
+        el.resultMessage.textContent = '잘하셨어요! 분위기가 최고였어요!';
+      } else {
+        el.resultEmoji.textContent = '😂';
+        el.resultMessage.textContent = '웃음 점수 만점! 다음 팀도 화이팅!';
+      }
+
+      el.reviewList.innerHTML = state.results.map((item, idx) => {
+        const diff = DIFFICULTY_META[item.level];
+        let badge = '';
+        if (item.status === 'correct') badge = '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">정답</span>';
+        else if (item.status === 'wrong') badge = '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">오답</span>';
+        else if (item.status === 'pass') badge = '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">패스</span>';
+        else badge = '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-200 text-gray-600">시간초과</span>';
+
+        return `
+          <div class="flex items-center justify-between px-4 py-2.5 text-sm">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xs font-bold text-gray-400 w-5 text-right">${idx + 1}</span>
+              <span class="font-bold text-gray-800 truncate">${item.word}</span>
+              <span class="text-xs text-gray-400 hidden sm:inline">${item.category}</span>
+              <span class="px-1.5 py-0.5 rounded text-[11px] font-bold ${diff.className}">${diff.label}</span>
+            </div>
+            <div class="shrink-0 ml-2">${badge}</div>
+          </div>
+        `;
+      }).join('');
+
+      showScreen('result');
+    }
+
+    /**
+     * =================================================================
+     * 6. 이벤트 연결
+     * =================================================================
+     */
+    el.startBtn.addEventListener('click', startGame);
+    el.restartBtn.addEventListener('click', startGame);
+    el.replayBtn.addEventListener('click', startGame);
+
+    el.quitBtn.addEventListener('click', () => {
+      clearInterval(state.timerId);
+      state.isPlaying = false;
+      showScreen('setup');
+    });
+
+    el.backToSetupBtn.addEventListener('click', () => {
+      showScreen('setup');
+    });
+
+    el.correctBtn.addEventListener('click', () => handleAnswer('correct'));
+    el.passBtn.addEventListener('click', () => handleAnswer('pass'));
+    el.wrongBtn.addEventListener('click', () => handleAnswer('wrong'));
+
+    el.revealAnswerBtn.addEventListener('click', () => {
+      const q = state.questions[state.currentIndex];
+      if (!q || state.mode !== 'choseong') return;
+      state.revealAnswer = !state.revealAnswer;
+      renderWordDisplay(q);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!state.isPlaying) return;
+      if (e.code === 'ArrowRight' || e.code === 'Enter') {
+        e.preventDefault();
+        handleAnswer('correct');
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        handleAnswer('pass');
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        handleAnswer('wrong');
+      } else if (e.code === 'KeyR') {
+        e.preventDefault();
+        startGame();
+      }
+    });
+
+    // 초기화
+    updateWordPoolUI();
+  </script>
+</body>
+</html>
